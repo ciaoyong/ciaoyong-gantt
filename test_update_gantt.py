@@ -136,6 +136,15 @@ class IsolatedGitTests(unittest.TestCase):
         if before_data is not None:
             self.assertEqual((self.repo / 'gantt.json').read_bytes(), before_data)
 
+    def test_staged_suffix_name_is_rejected_before_push(self):
+        self.write('evil-gantt.json', '{}\n')
+        self.git('add', '--', 'evil-gantt.json')
+        staged_blob = self.git('show', ':evil-gantt.json').stdout
+        self.assert_refused_before_pull()
+        self.assertIn('非白名單', self.stderr)
+        self.assertEqual(self.git('show', ':evil-gantt.json').stdout, staged_blob)
+        self.assertEqual(self.pushes, [])
+
     def test_non_whitelist_staged_blob_is_preserved(self):
         self.write('other.txt', 'other line staged\n')
         self.git('add', '--', 'other.txt')
