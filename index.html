@@ -704,7 +704,7 @@ function render() {
         if(t.deps && t.deps.length) info.push("前置：" + t.deps.join("、"));
         if(t.duration !== null) info.push("工作天數：" + t.duration);
         /* sticky：橫向捲到哪都貼在左欄右側，不被捲出畫面 */
-        barHtml = `<div style="position:sticky;left:calc(var(--label-w) + 8px);z-index:1;width:max-content;max-width:60vw;min-height:var(--row-h);display:flex;align-items:center;font-size:11px;color:var(--text-dim)"><span><b>待排程</b>${info.length ? "　" + esc(info.join("／")) : ""}</span></div>`;
+        barHtml = `<div style="position:sticky;left:calc(var(--label-w) + 24px);z-index:4;pointer-events:none;width:max-content;max-width:60vw;min-height:var(--row-h);display:flex;align-items:center;font-size:11px;color:var(--text-dim)"><span><b>待排程</b>${info.length ? "　" + esc(info.join("／")) : ""}</span></div>`;
       } else if(t.status==="milestone"){
         const s=parseD(t.start);
         const off=Math.round((s-start)/DAY);
@@ -795,7 +795,7 @@ function renderFoot(){
     : `想反映意見：點任一列任務 → 按「💬 回報這個任務」，板主看到會更新。`;
   document.getElementById("noteBanner").innerHTML =
     `📌 發布版更新日：<b style="font-family:var(--mono)">${esc(upd)}</b>。`
-    + `有日期的任務：已完成者為真實日期，未來者為排程規劃（板主核定）；未排日期者標「待排程」。工作天數＝週一至五，不含國定假日。${flow}`
+    + `有日期的任務：已完成者為真實日期，未來者為排程規劃（板主核定）；未排日期者標「待排程」。工作天數只算週一至五，國定假日不另扣除。${flow}`
     + `紅線：本板不出現客戶與個資（連代號都不用），人員一律角色代稱。`;
   document.getElementById("foot").innerHTML =
     `發布版存於 repo 的 <code>gantt.json</code>（單一真相）；你的編輯先存成本機草稿，發布後才對所有人生效。`
