@@ -26,6 +26,7 @@
     { "id": "p1", "name": "階段名", "tasks": [
       { "id": "t1", "name": "任務名", "owner": "AI",
         "start": "YYYY-MM-DD", "end": "YYYY-MM-DD",
+        "duration": 5,
         "status": "idle | active | done | blocked | milestone",
         "progress": 0, "note": "", "deps": ["前置任務 id"] }
     ]}
@@ -36,10 +37,15 @@
 規則：
 
 - `status` 只允許五值；`progress` 為 0–100 整數，`done` 必為 100
-- `start`／`end` 必填、ISO 格式、`end ≥ start`；**已完成任務＝真實日期**，
-  未來任務＝板主核定的排程日期
-- `id` 全域唯一（英數 `-` `_`）；`deps`＝前置任務 id 陣列（資訊性，
-  顯示於任務列與 tooltip）
+- `start`／`end` **選填**：可寫可不寫（不寫＝不要留空字串，直接不放這兩個欄位）。
+  有寫才驗：ISO 格式、真實存在的日期、`end ≥ start`。**已完成任務＝真實日期**（歷史紀錄）；
+  未來任務有核定排程才寫日期。沒日期的卡畫面不畫條，標「待排程」，並顯示前置與工作天數。
+  例外：`audit-geo-cycle`、`audit-tech-cycle` 兩張週期卡**必須**有 `start` 與 `end`
+- `duration`＝工作天數（週一至五，不處理國定假日），非負整數，里程碑填 0。
+  暫時缺 `duration` 只出警告、不擋發布（已完成的卡不要求）；各線補完後會改成錯誤
+- `id` 全域唯一（英數 `-` `_`）；`deps`＝前置任務 id 陣列，**欄位必須存在**，
+  沒有前置就寫 `[]`；id 必須是真實存在的任務。畫面顯示於任務列與 tooltip，
+  不做環檢查、不依它推算日期
 - `note` 為受控欄位：禁個資與內部細節
 
 ## 更新 SOP（板主／AI）
@@ -60,8 +66,9 @@
    - 已有：先 `git pull`
 2. **只改 `gantt.json`**，依上方「資料格式」：
    - 改日期／狀態／進度：找到該任務改欄位值（status 五值、progress 0–100、
-     done 必 100、日期 YYYY-MM-DD 且 end ≥ start）
-   - 新增任務：加進對應 phase 的 `tasks`，`id` 全域唯一、`deps` 填前置任務 id
+     done 必 100；日期選填，有寫就要 YYYY-MM-DD 且 end ≥ start）
+   - 新增任務：加進對應 phase 的 `tasks`，`id` 全域唯一、`deps` 必填（無前置寫 `[]`）、
+     `duration` 填工作天數（里程碑 0；暫缺只警告）；日期有核定排程才寫
    - **本 repo 其他檔案一律不動**（index.html／validate.py 等由板主維護）
 3. **發布**：不需逐次明示（AGENTS.md §Git 例外，板主 2026-10-23 裁）；公開紅線與 validate 照舊。
    改完回讀一遍，再跑 `python3 update_gantt.py --message "一句話說明"`

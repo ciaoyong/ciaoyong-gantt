@@ -405,7 +405,7 @@
     <h3 id="hTitle">這個看板怎麼用？</h3>
     <div class="body guide">
       <div class="step"><span class="n">1</span><div><b>看進度</b><br>
-        打開網頁就是最新版，免登入。橫條＝任務的起訖日期；顏色看下方圖例
+        打開網頁就是最新版，免登入。橫條＝任務的起訖日期（還沒排日期的任務不畫條，標「待排程」，並列出前置與工作天數）；顏色看下方圖例
         （綠＝完成、藍＝進行中、灰＝未開始、橘＝卡住等待）。虛線＝今天。
         表格可上下左右捲動，左欄與日期列會固定不動。<br>
         想只看某個人／某種狀態的任務：點工具列的「👤 負責人」鈕或右上角狀態圖例，
@@ -475,6 +475,7 @@ function normalizeData(j, errs){
       /* 日期需格式正確「且」是真實存在的日期（擋 2026-99-99 這類滾動失真） */
       const realD = s => DATE_RE.test(s) && fmtD(parseD(s)) === s;
       t._nodate = !(realD(t.start) && realD(t.end));
+      t.duration = (Number.isInteger(t.duration) && t.duration >= 0) ? t.duration : null;   /* 工作天數（週一至五）；沒有就不顯示 */
       if (!t._nodate && parseD(t.end) < parseD(t.start)) { t.end = t.start; }
     });
   });
@@ -698,8 +699,12 @@ function render() {
     if(!coll) pt.forEach(t=>{
       let barHtml="";
       if(t._nodate){
-        /* 修法①：無日期 → 列出但不畫條，明著標示待排程 */
-        barHtml = `<span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--blocked);font-weight:700">⚠ 未排日期</span>`;
+        /* 無日期 → 列出但不畫條，中性標示「待排程」＋前置／工作天數（有才顯示） */
+        const info = [];
+        if(t.deps && t.deps.length) info.push("前置：" + t.deps.join("、"));
+        if(t.duration !== null) info.push("工作天數：" + t.duration);
+        /* sticky：橫向捲到哪都貼在左欄右側，不被捲出畫面 */
+        barHtml = `<div style="position:sticky;left:calc(var(--label-w) + 8px);z-index:1;width:max-content;max-width:60vw;min-height:var(--row-h);display:flex;align-items:center;font-size:11px;color:var(--text-dim)"><span><b>待排程</b>${info.length ? "　" + esc(info.join("／")) : ""}</span></div>`;
       } else if(t.status==="milestone"){
         const s=parseD(t.start);
         const off=Math.round((s-start)/DAY);
@@ -790,7 +795,7 @@ function renderFoot(){
     : `想反映意見：點任一列任務 → 按「💬 回報這個任務」，板主看到會更新。`;
   document.getElementById("noteBanner").innerHTML =
     `📌 發布版更新日：<b style="font-family:var(--mono)">${esc(upd)}</b>。`
-    + `已完成任務為真實日期；未來任務日期為排程規劃（板主核定）。${flow}`
+    + `有日期的任務：已完成者為真實日期，未來者為排程規劃（板主核定）；未排日期者標「待排程」。工作天數＝週一至五，不含國定假日。${flow}`
     + `紅線：本板不出現客戶與個資（連代號都不用），人員一律角色代稱。`;
   document.getElementById("foot").innerHTML =
     `發布版存於 repo 的 <code>gantt.json</code>（單一真相）；你的編輯先存成本機草稿，發布後才對所有人生效。`
@@ -865,10 +870,11 @@ function openViewer(pid, tid){
     ["任務", esc(t.name)],
     ["階段", esc(p.name)],
     ["負責", esc(t.owner||"—")],
-    ["日期", t._nodate ? "（未排日期）" : `${esc(t.start)} → ${esc(t.end)}`],
+    ["日期", t._nodate ? "待排程" : `${esc(t.start)} → ${esc(t.end)}`],
     ["狀態", `${STATUS_LABEL[t.status]||esc(t.status)}｜進度 ${t.progress}%`],
   ];
   if(t.deps && t.deps.length) rows.push(["前置", esc(t.deps.join("、"))]);
+  if(t.duration !== null) rows.push(["工作天數", String(t.duration)]);
   if(t.note) rows.push(["備註", esc(t.note)]);
   document.getElementById("vBody").innerHTML = rows.map(([k,v])=>`<div class="k">${k}</div><div class="v">${v}</div>`).join("");
   document.getElementById("vIssueBtn").style.display = repoUrl ? "" : "none";

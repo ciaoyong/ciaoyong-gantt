@@ -29,6 +29,10 @@ def is_real_date(s) -> bool:
 STATUSES = {"idle", "active", "done", "blocked", "milestone"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+# 這兩張週期卡必須保留 start／end（外部的週期檢查靠它們推算）
+MUST_DATED = {"audit-geo-cycle", "audit-tech-cycle"}
+WARNINGS: list[str] = []          # 只警告、不擋發布
+MISSING_DURATION: list[str] = []  # 未完成卻缺 duration 的卡 id（暫時只警告，各線補完後再轉錯誤）
 
 SENSITIVE = [
     ("電話樣態", re.compile(r"(?<!\d)09\d{2}[-\s]?\d{3}[-\s]?\d{3}(?!\d)|(?<!\d)0[2-8][-\s]?\d{3,4}[-\s]?\d{4}(?!\d)")),
@@ -77,15 +81,34 @@ def check_schema(path: Path) -> list[str]:
                 errs.append(f"「{label}」progress 須為 0–100 整數")
             if t.get("status") == "done" and pr != 100:
                 errs.append(f"「{label}」done 但 progress ≠ 100")
+            # 起迄日選填（板主 2026-12-12 裁）：沒寫（缺欄位、空字串、null）就是「待排程」；有寫才驗
+            has = {d: t.get(d) not in (None, "") for d in ("start", "end")}
             for d in ("start", "end"):
-                if not DATE_RE.match(str(t.get(d, ""))):
-                    errs.append(f"「{label}」{d} 缺漏或非 YYYY-MM-DD")
+                if not has[d]:
+                    continue
+                if not DATE_RE.match(str(t[d])):
+                    errs.append(f"「{label}」{d} 非 YYYY-MM-DD")
                 elif not is_real_date(t[d]):
                     errs.append(f"「{label}」{d} 不是真實存在的日期：{t[d]}")
-            if DATE_RE.match(str(t.get("start", ""))) and DATE_RE.match(str(t.get("end", ""))) \
-                    and t["end"] < t["start"]:
+            if has["start"] != has["end"]:
+                WARNINGS.append(f"「{label}」只填了 start 或 end 其一，畫面會當成待排程")
+            if has["start"] and has["end"] and DATE_RE.match(str(t["start"])) \
+                    and DATE_RE.match(str(t["end"])) and t["end"] < t["start"]:
                 errs.append(f"「{label}」end 早於 start")
-            for dep in t.get("deps", []):
+            if tid in MUST_DATED and not (has["start"] and has["end"]):
+                errs.append(f"「{label}」必須有 start 與 end（週期檢查靠這兩個日期）")
+            # duration＝工作天數（週一至五，不含國定假日），非負整數，里程碑填 0
+            if "duration" in t:
+                du = t["duration"]
+                if isinstance(du, bool) or not isinstance(du, int) or du < 0:
+                    errs.append(f"「{label}」duration 須為非負整數（工作天數）")
+            elif t.get("status") != "done":
+                MISSING_DURATION.append(tid)
+            # deps 欄位必須存在且為陣列（可為空陣列）
+            if not isinstance(t.get("deps"), list):
+                errs.append(f"「{label}」deps 欄位必須存在且為陣列（無前置就寫 []）")
+                continue
+            for dep in t["deps"]:
                 if dep not in all_ids:
                     errs.append(f"「{label}」的前置 {dep} 不存在")
     return errs
@@ -123,6 +146,10 @@ def main():
         if p.name == "gantt.json":
             errs += check_schema(p)
         errs += scan_sensitive(p)
+    if MISSING_DURATION:
+        print(f"⚠ 工作天數（duration）：{len(MISSING_DURATION)} 張未完成的卡尚未填，暫只警告、不擋發布", file=sys.stderr)
+    for w in WARNINGS:
+        print(f"⚠ {w}", file=sys.stderr)
     if errs:
         for e in errs:
             print(f"  ✗ {e}", file=sys.stderr)
